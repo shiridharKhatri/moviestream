@@ -3,7 +3,28 @@ export type Result<T> = { ok: true; data: T } | { ok: false; reason: "missing" |
 /** A failure is only remembered for a minute, then tried again. */
 export const RETRY_SOON = { stale: 60, revalidate: 60, expire: 3600 };
 
-export async function getJson<T>(url: string): Promise<Result<T>> {
+const lastGood = new Map<string, unknown>();
+const KEEP = 100;
+
+/**
+ * Remembers the last good answer to each request, and gives that back when the
+ * service is down or limiting us. A slightly old list beats an error message.
+ */
+export async function orLastGood<T>(key: string, load: () => Promise<Result<T>>): Promise<Result<T>> {
+  const res = await load();
+  if (res.ok) {
+    lastGood.delete(key);
+    lastGood.set(key, res.data);
+    if (lastGood.size > KEEP) lastGood.delete(lastGood.keys().next().value!);
+    return res;
+  }
+  if (res.reason === "missing" || !lastGood.has(key)) return res;
+  return { ok: true, data: lastGood.get(key) as T };
+}
+
+export const getJson = <T>(url: string) => orLastGood<T>(url, () => fetchJson<T>(url));
+
+async function fetchJson<T>(url: string): Promise<Result<T>> {
   try {
     const res = await fetch(url, {
       headers: { Accept: "application/json" },

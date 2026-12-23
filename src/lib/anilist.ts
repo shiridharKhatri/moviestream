@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { RETRY_SOON, type Result } from "./result";
+import { orLastGood, RETRY_SOON, type Result } from "./result";
 
 /*
  * AniList GraphQL client. Reads need no key.
@@ -116,7 +116,10 @@ const card = (m: RawAnime): Anime => ({
   trailer: m.trailer?.site === "youtube" ? m.trailer.id : null,
 });
 
-async function ask<T>(query: string, variables: Record<string, unknown> = {}): Promise<Result<T>> {
+const ask = <T>(query: string, variables: Record<string, unknown> = {}) =>
+  orLastGood<T>(query + JSON.stringify(variables), () => send<T>(query, variables));
+
+async function send<T>(query: string, variables: Record<string, unknown>): Promise<Result<T>> {
   try {
     const res = await fetch(ENDPOINT, {
       method: "POST",
@@ -133,6 +136,9 @@ async function ask<T>(query: string, variables: Record<string, unknown> = {}): P
     return { ok: false, reason: "down" };
   }
 }
+
+/** AniList allows about 30 requests a minute, so lists and titles are kept for a few hours. */
+const A_WHILE = { stale: 300, revalidate: 6 * 3600, expire: 7 * 86400 };
 
 const seasons = ["WINTER", "SPRING", "SUMMER", "FALL"] as const;
 
@@ -197,7 +203,7 @@ export async function findAnime({ q, genre, sort, page }: AnimeQuery): Promise<R
     cacheLife(RETRY_SOON);
     return res;
   }
-  cacheLife("hours");
+  cacheLife(A_WHILE);
   const { media, pageInfo } = res.data.Page;
   return { ok: true, data: { items: media.map(card), more: pageInfo.hasNextPage } };
 }
@@ -227,7 +233,7 @@ export async function animeDetail(id: number): Promise<Result<AnimeDetail>> {
     else cacheLife(RETRY_SOON);
     return res;
   }
-  cacheLife("hours");
+  cacheLife(A_WHILE);
   const m = res.data.Media;
   if (m.isAdult) return { ok: false, reason: "missing" };
 

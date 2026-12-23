@@ -46,7 +46,7 @@ const sections = [
   },
   {
     title: "How often it changes",
-    text: <p>Movie and book lists refresh about once a day, and anime about once an hour. The films on the home page change daily.</p>,
+    text: <p>Movie and book lists refresh about once a day, and anime every few hours. The films on the home page change daily.</p>,
   },
 ];
 

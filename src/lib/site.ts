@@ -7,7 +7,7 @@ export const NAME = "Moviestream";
  * Set SITE_URL when you deploy. Vercel fills in its own address by itself.
  */
 const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-export const SITE_URL = (process.env.SITE_URL || (vercel ? `https://${vercel}` : "http://localhost:3111")).replace(/\/+$/, "");
+export const SITE_URL = (process.env.SITE_URL || (vercel ? `https://${vercel}` : `http://localhost:${process.env.PORT || 3000}`)).replace(/\/+$/, "");
 
 export const absolute = (path: string) => new URL(path, `${SITE_URL}/`).toString();
 
